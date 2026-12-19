@@ -7,6 +7,9 @@ import subprocess
 import sys
 import tempfile
 
+SCANNER_VERSION_TIMEOUT = 10
+SCANNER_SCAN_TIMEOUT = 75
+
 
 def git(*args, **kwargs):
     return subprocess.run(['git', *args], check=True, capture_output=True, **kwargs)
@@ -19,7 +22,8 @@ def main():
     if not scanner:
         raise ValueError('Gitleaks 8.30.1 is required; install it or set GITLEAKS_BIN.')
     scanner = str(Path(scanner).resolve())
-    version = subprocess.run([scanner, 'version'], check=True, capture_output=True, text=True)
+    version = subprocess.run([scanner, 'version'], check=True, capture_output=True, text=True,
+                             timeout=SCANNER_VERSION_TIMEOUT)
     if version.stdout.strip() != '8.30.1':
         raise ValueError('This guard requires the reviewed Gitleaks version 8.30.1.')
     entries = git('ls-files', '--stage', '-z').stdout.split(b'\0')
@@ -51,7 +55,8 @@ def main():
         result = subprocess.run(
             [scanner, 'dir', str(snapshot), '--config', str(snapshot / 'scripts/gitleaks.toml'),
              '--ignore-gitleaks-allow', '--redact=100', '--no-banner',
-             '--max-archive-depth=2', '--timeout=60'], capture_output=True)
+             '--max-archive-depth=2', '--timeout=60'], capture_output=True,
+            timeout=SCANNER_SCAN_TIMEOUT)
         if result.returncode:
             raise ValueError('Secret scan failed or reported findings; review locally with redaction.')
     print(f'Publication guard PASS: {len(paths)} staged files; Gitleaks 8.30.1; no findings.')

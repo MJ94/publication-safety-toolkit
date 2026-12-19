@@ -1,12 +1,15 @@
 """Synthetic success, failure, and staged-content security checks."""
+import importlib.util
 import os
 from pathlib import Path
 import secrets
 import shutil
 import string
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SOURCE = Path(__file__).resolve().parents[1]
 
@@ -77,6 +80,36 @@ class Publication(unittest.TestCase):
         self.git('add', 'sample.txt')
         p.write_text(self.fake_secret())
         self.guard(0)
+
+    def scanner_timeout(self, phase):
+        scanner = self.root / 'scanner-stub'
+        scanner.write_text(
+            '#!' + sys.executable + '\n'
+            'import sys, time\n'
+            f'if sys.argv[1] == {phase!r}: time.sleep(10)\n'
+            'if sys.argv[1] == "version": print("8.30.1")\n')
+        scanner.chmod(0o700)
+        spec = importlib.util.spec_from_file_location(
+            'publication_guard', self.root / 'scripts/check-publication.py')
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        setting = 'SCANNER_VERSION_TIMEOUT' if phase == 'version' else 'SCANNER_SCAN_TIMEOUT'
+        previous = Path.cwd()
+        try:
+            os.chdir(self.root)
+            with mock.patch.dict(os.environ, GITLEAKS_BIN=str(scanner)), \
+                    mock.patch.object(guard, setting, 0.1):
+                with self.assertRaises(subprocess.TimeoutExpired) as raised:
+                    guard.main()
+                self.assertEqual(raised.exception.timeout, 0.1)
+        finally:
+            os.chdir(previous)
+
+    def test_scanner_version_timeout_blocks(self):
+        self.scanner_timeout('version')
+
+    def test_scanner_scan_timeout_blocks(self):
+        self.scanner_timeout('dir')
 
 
 if __name__ == '__main__':

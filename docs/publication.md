@@ -11,9 +11,9 @@ python3 scripts/check-publication.py
 git diff --cached --check
 ```
 
-The guard checks the complete index using staged bytes, including staged exclusion rules. It rejects excluded paths, symlinks, submodules, unresolved conflicts, files above 5 MiB, missing or wrong scanner versions, and scan errors. The scan uses upstream default rules, full redaction, disabled inline allow comments, archive depth 2, and an internal 60-second scan timeout. Diagnostics intentionally withhold raw scanner output.
+The guard checks the complete index using staged bytes, including staged exclusion rules. It rejects excluded paths, symlinks, submodules, unresolved conflicts, files above 5 MiB, missing or wrong scanner versions, and scan errors. The scan uses upstream default rules, full redaction, disabled inline allow comments, archive depth 2, and an internal 60-second scan timeout. Version lookup also has a hard 10-second subprocess deadline, and the scan has a hard 75-second subprocess deadline in addition to its internal timeout. A hung executable therefore blocks the commit instead of waiting indefinitely. Timeout exceptions use the same sanitized fail-closed entry-point diagnostic. Diagnostics intentionally withhold raw scanner output.
 
-Tests use disposable local Git repositories and randomly generated nonfunctional token-shaped strings. No real credentials are required. No dependency installation or application service is involved in the test suite.
+Tests use disposable local Git repositories and randomly generated nonfunctional token-shaped strings. The two timeout regressions use an executable synthetic scanner and shorten only the test deadlines to 0.1 seconds; they exercise real subprocess termination in both phases. No real credentials are required. No dependency installation or application service is involved in the test suite.
 
 Review code accuracy, staged contents, metadata, and privacy separately from test results. Scan all candidate history before pushing, with redacted output:
 
@@ -23,4 +23,4 @@ gitleaks git . --config scripts/gitleaks.toml --ignore-gitleaks-allow --redact=1
 
 Use a focused branch and a draft PR. Public descriptions must contain only technical scope and sanitized evidence. Explicit user approval is required before merging. To undo a published change, propose a reviewed revert; do not rewrite published history.
 
-Local hooks are bypassable and secret scanners do not detect every form of private information. Hosted CI and server-side branch protection are not configured by this export. Recommended follow-up: add stable PR checks and configure a branch rule requiring those checks and review, without force pushes or branch deletion. Verify the rule is actually active before describing it as enforced. Nothing here authorizes deployment or a merge.
+Local hooks are bypassable and secret scanners do not detect every form of private information. The Publication checks workflow runs the synthetic suite, staged-snapshot guard, source-syntax checks, and redacted history scan on pull requests and main/codex branch pushes using pinned actions and a checksum-verified scanner. Inspect the run result for the delivered revision; the workflow definition alone is not a passing result. Server-side branch protection is not configured by this export. Recommended follow-up: add stable PR checks and configure a branch rule requiring those checks and review, without force pushes or branch deletion. Verify the rule is actually active before describing it as enforced. Nothing here authorizes deployment or a merge.
