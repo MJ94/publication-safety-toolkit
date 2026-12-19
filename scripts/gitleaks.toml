@@ -1,0 +1,3 @@
+title = "Publication baseline: upstream default secret rules, no custom allowlists"
+[extend]
+useDefault = true

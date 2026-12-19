@@ -1,0 +1,21 @@
+# Private local metadata and credentials
+.agents/
+.codex/
+.env
+.env.*
+*.key
+*.pem
+credentials*
+secrets*
+*.token
+# Runtime and generated artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+*.log
+*.db
+*.sqlite*
+outputs/
+.DS_Store
